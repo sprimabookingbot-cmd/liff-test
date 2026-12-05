@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>S’Prima Booking</title>
-<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<!-- Local read-only preview: no LINE login or customer identity. -->
 
 <style>
 body{margin:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#222}
@@ -164,6 +164,8 @@ button{
 }
 
 </style>
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>.price-summary{white-space:pre-line}button:disabled{opacity:.55}#commitResult{white-space:pre-line;overflow-wrap:anywhere;margin-top:12px}</style>
 </head>
 
 <body>
@@ -171,6 +173,7 @@ button{
   <div class="card">
     <h1>S’Prima Hostel</h1>
     <div class="subtitle">ตรวจสอบห้องว่างและราคา</div>
+    <div id="authStatus" class="note" role="status"></div>
 
     <div class="section-title">วันที่เข้าพัก</div>
     <input type="date" id="checkinDate">
@@ -235,12 +238,12 @@ button{
       
       <div class="section-title">ชื่อผู้เข้าพัก</div>
       <input type="text" id="guestName" placeholder="กรุณากรอกชื่อผู้เข้าพัก">
-      required
 
       <div class="section-title">เบอร์โทรศัพท์</div>
       <input type="tel" id="phone" placeholder="เช่น 087xxxxxxx">
 
-      <button id="submitBtn" onclick="submitBooking()">ส่งคำขอจอง</button>
+      <button id="submitBtn" disabled>ส่งคำขอจอง</button>
+      <div id="commitResult" role="status"></div>
     </div>
 
     <div id="status"></div>
@@ -252,538 +255,75 @@ button{
 </div>
 
 <script>
-const LIFF_ID = "2010199464-Ylx6zXrL";
-const API_URL = "https://script.google.com/macros/s/AKfycbwRBXDsNOME9GcqJ1gt4gPLx9z4pAxtWa0JgPXO-NnFZK_3F10AfV16S3Q8mJ9o1wjF/exec";
-
-let userId = "";
-let userName = "";
-let lastAvailability = null;
-let appliedPromo = null;
-
-function toDateInputValue(date){
-  const y=date.getFullYear();
-  const m=String(date.getMonth()+1).padStart(2,"0");
-  const d=String(date.getDate()).padStart(2,"0");
-  return `${y}-${m}-${d}`;
-}
-
-function parseDateInput(value){
-  const p=value.split("-");
-  return new Date(Number(p[0]),Number(p[1])-1,Number(p[2]));
-}
-
-function addDays(dateString,days){
-  const d=parseDateInput(dateString);
-  d.setDate(d.getDate()+days);
-  return toDateInputValue(d);
-}
-
-function showStatus(message){
-  const status=document.getElementById("status");
-  status.style.display="block";
-  status.innerText=message;
-}
-
-function hideStatus(){
-  const status=document.getElementById("status");
-  status.style.display="none";
-  status.innerText="";
-}
-
-function setupDates(){
-  const checkin=document.getElementById("checkinDate");
-  const checkout=document.getElementById("checkoutDate");
-  const today=toDateInputValue(new Date());
-
-  checkin.min=today;
-  checkin.value=today;
-
-  checkout.min=addDays(today,1);
-  checkout.value=addDays(today,1);
-
-  checkin.addEventListener("change",function(){
-    const minCheckout=addDays(checkin.value,1);
-    checkout.min=minCheckout;
-    if(!checkout.value || checkout.value<=checkin.value){
-      checkout.value=minCheckout;
-    }
-    resetRooms();
-  });
-
-  checkout.addEventListener("change",resetRooms);
-  document.getElementById("guests").addEventListener("change",resetRooms);
-}
-
-function resetRooms(){
-  document.getElementById("roomSection").classList.add("hidden");
-  lastAvailability=null;
-  clearPromo();
-  hideStatus();
-}
-
-function togglePromoBox(){
-  document.getElementById("promoBox").classList.toggle("hidden");
-}
-
-function clearPromo(){
-  appliedPromo = null;
-
-  const promoInput = document.getElementById("promoCode");
-  const promoMessage = document.getElementById("promoMessage");
-  const priceSummary = document.getElementById("priceSummary");
-
-  if(promoInput){ promoInput.value = ""; }
-  if(promoMessage){ promoMessage.innerText = ""; }
-  if(priceSummary){
-    priceSummary.style.display = "none";
-    priceSummary.innerText = "";
-  }
-}
-
-function calculateClientAmount(){
-  if(!lastAvailability){
-    return null;
-  }
-
-  const nights = Math.ceil(
-    (parseDateInput(document.getElementById("checkoutDate").value) -
-     parseDateInput(document.getElementById("checkinDate").value)) /
-    (1000 * 60 * 60 * 24)
-  );
-
-  const guests = Number(document.getElementById("guests").value || 0);
-  const standardRooms = Number(document.getElementById("standardRooms").value || 0);
-  const superiorRooms = Number(document.getElementById("superiorRooms").value || 0);
-
-  const normalCapacity =
-    standardRooms * 2 +
-    superiorRooms * 2;
-
-  let extraMattressCount = 0;
-
-  if(guests > normalCapacity){
-    extraMattressCount = guests - normalCapacity;
-  }
-
-  if(extraMattressCount > superiorRooms){
-    extraMattressCount = superiorRooms;
-  }
-
-  const standardTotal = standardRooms * nights * Number(lastAvailability.standardPrice || 450);
-  const superiorTotal = superiorRooms * nights * Number(lastAvailability.superiorPrice || 550);
-  const extraMattressTotal = extraMattressCount * nights * 200;
-
-  return {
-    nights: nights,
-    guests: guests,
-    standardRooms: standardRooms,
-    superiorRooms: superiorRooms,
-    totalRooms: standardRooms + superiorRooms,
-    originalAmount: standardTotal + superiorTotal + extraMattressTotal,
-    extraMattressTotal: extraMattressTotal
-  };
-}
-
-function updatePriceSummary(){
-  const summary = document.getElementById("priceSummary");
-  const amount = calculateClientAmount();
-
-  if(!summary || !amount || amount.totalRooms <= 0){
-    if(summary){
-      summary.style.display = "none";
-      summary.innerText = "";
-    }
-    return;
-  }
-
-  const discountTotal =
-    appliedPromo
-      ? Number(appliedPromo.discountPerRoomNight || 0) * amount.totalRooms * amount.nights
-      : 0;
-
-  const finalAmount = Math.max(0, amount.originalAmount - discountTotal);
-
-  if(appliedPromo){
-    summary.innerText =
-      "ราคาปกติ: " + amount.originalAmount + " บาท\n" +
-      "โค้ดส่วนลด: " + appliedPromo.code + "\n" +
-      "ส่วนลดรวม: " + discountTotal + " บาท\n" +
-      "ยอดชำระสุทธิ: " + finalAmount + " บาท";
-  }else{
-    summary.innerText =
-      "ยอดชำระโดยประมาณ: " + amount.originalAmount + " บาท";
-  }
-
-  summary.style.display = "block";
-}
-
-async function applyPromoCode(){
-  const promoInput = document.getElementById("promoCode");
-  const promoMessage = document.getElementById("promoMessage");
-  const code = String(promoInput.value || "").trim().toUpperCase();
-
-  appliedPromo = null;
-  updatePriceSummary();
-
-  if(!code){
-    promoMessage.innerText = "กรุณากรอกโค้ดส่วนลดค่ะ";
-    return;
-  }
-
-  const amount = calculateClientAmount();
-
-  if(!amount || amount.totalRooms <= 0){
-    promoMessage.innerText = "กรุณาเลือกจำนวนห้องก่อนใช้โค้ดส่วนลดค่ะ";
-    return;
-  }
-
-  promoMessage.innerText = "กำลังตรวจสอบโค้ดส่วนลด...";
-
-  try{
-    const url =
-      API_URL +
-      "?action=promocode" +
-      "&code=" + encodeURIComponent(code) +
-      "&checkinDate=" + encodeURIComponent(document.getElementById("checkinDate").value) +
-      "&standardRooms=" + encodeURIComponent(amount.standardRooms) +
-      "&superiorRooms=" + encodeURIComponent(amount.superiorRooms) +
-      "&nights=" + encodeURIComponent(amount.nights);
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if(!data.success){
-      promoMessage.innerText = data.message || "รหัสนี้ไม่ถูกต้อง หรือหมดอายุแล้วค่ะ";
-      return;
-    }
-
-    appliedPromo = {
-      code: data.code,
-      discountPerRoomNight: Number(data.discountPerRoomNight || 0)
-    };
-
-    promoMessage.innerText =
-      "🎁 ใช้โค้ดสำเร็จ ลด " +
-      appliedPromo.discountPerRoomNight +
-      " บาท/ห้อง/คืน";
-
-    updatePriceSummary();
-
-  }catch(err){
-    promoMessage.innerText = "ยังไม่สามารถตรวจสอบโค้ดได้ กรุณาลองใหม่อีกครั้งค่ะ";
-  }
-}
-
-function fillRoomSelect(selectId,left,label){
-  const select=document.getElementById(selectId);
-  select.innerHTML="";
-
-  const zero=document.createElement("option");
-  zero.value="0";
-  zero.textContent="ไม่เลือก";
-  select.appendChild(zero);
-
-  const max=Math.min(Number(left || 0),5);
-
-  for(let i=1;i<=max;i++){
-    const opt=document.createElement("option");
-    opt.value=String(i);
-    opt.textContent=i + " ห้อง";
-    select.appendChild(opt);
-  }
-
-  if(max===0){
-    const opt=document.createElement("option");
-    opt.value="0";
-    opt.textContent=label + "เต็มแล้ว";
-    select.innerHTML="";
-    select.appendChild(opt);
-    select.disabled=true;
-  }else{
-    select.disabled=false;
-  }
-}
-
-async function main(){
-  setupDates();
-
-  try{
-    await liff.init({liffId:LIFF_ID});
-
-    if(!liff.isLoggedIn()){
-      liff.login();
-      return;
-    }
-
-    const profile=await liff.getProfile();
-    userId=profile.userId || "";
-    userName = profile.displayName || "";
-
-  }catch(err){
-    showStatus("ไม่สามารถเชื่อมต่อ LINE ได้ กรุณาปิดแล้วเปิดใหม่อีกครั้งค่ะ");
-  }
-}
-
-function displayRoomLeft(left, guests) {
-  const suggestedMax = Math.ceil(Number(guests) / 2);
-  const shown = Math.min(Number(left || 0), suggestedMax);
-
-  if (shown <= 0) {
-    return "เต็มแล้ว";
-  }
-
-  return "มีห้องว่าง";
-}
-  
+// Public release candidate. Server gate defaults OFF.
+const LIFF_ID="2010199464-Ylx6zXrL";
+const API="https://script.google.com/macros/s/AKfycbwRBXDsNOME9GcqJ1gt4gPLx9z4pAxtWa0JgPXO-NnFZK_3F10AfV16S3Q8mJ9o1wjF/exec";
+let authReady=false,quote=null,sending=false,finished=false;
+let seq=0, quoteSeq=0, lastAvailability=null, appliedPromo="";
+const $=id=>document.getElementById(id);
+const money=n=>(n/100).toLocaleString('th-TH',{minimumFractionDigits:0,maximumFractionDigits:2});
+function today(){const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return x.year+'-'+x.month+'-'+x.day;}
+function addDays(s,n){const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function showStatus(s){$('status').style.display='block';$('status').innerText=s;}
+function hideStatus(){$('status').style.display='none';$('status').innerText='';}
+function clearSummary(){quote=null;updateButton();$('priceSummary').style.display='none';$('priceSummary').innerText='';}
+function resetRooms(){seq++;quoteSeq++;lastAvailability=null;appliedPromo='';$('promoCode').value='';$('promoMessage').innerText='';$('roomSection').classList.add('hidden');$('checkBtn').disabled=false;clearSummary();hideStatus();}
+function togglePromoBox(){$('promoBox').classList.toggle('hidden');}
+function stay(){return {checkinDate:$('checkinDate').value,checkoutDate:$('checkoutDate').value,guests:$('guests').value};}
+async function fetchJson(url,opts={},ms=45000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',...opts,signal:c.signal});if(!r.ok)throw Error('HTTP');return await r.json();}finally{clearTimeout(t);}}
+async function get(action,params){const u=new URL(API);u.search=new URLSearchParams({action,...params,_:Date.now()});const j=await fetchJson(u.toString());if(!j.success)throw Error(j.error||'API');if(j.version!=='5-public'||j.canBook!==true)throw Error('WRONG_VERSION');return j;}
+function fillRoomSelect(id,left){const el=$(id);el.innerHTML='';for(let i=0;i<=left;i++){const o=document.createElement('option');o.value=String(i);o.textContent=i?i+' ห้อง':left?'ไม่เลือก':'เต็มแล้ว';el.appendChild(o);}el.disabled=left===0;}
+function rangeText(rates){const min=Math.min(...rates),max=Math.max(...rates);return min===max?money(min):money(min)+'–'+money(max);}
+function info(id,left,nightly,key,recommended){const el=$(id);el.textContent=left?'มีห้องว่าง\nราคา '+rangeText(nightly.map(x=>x[key]))+' บาท / ห้อง / คืน':'ไม่พร้อมขายสำหรับช่วงวันที่เลือก';el.style.whiteSpace='pre-line';if(left&&recommended){const b=document.createElement('span');b.className='badge';b.textContent='แนะนำสำหรับคุณ';el.appendChild(document.createElement('br'));el.appendChild(b);}}
+function validStay(d){const n=(Date.parse(d.checkoutDate)-Date.parse(d.checkinDate))/86400000;return d.checkinDate>=today()&&Number.isInteger(n)&&n>=1&&n<=60&&Number.isInteger(Number(d.guests))&&Number(d.guests)>=1&&Number(d.guests)<=8;}
 async function checkAvailability(){
-  const checkBtn = document.getElementById("checkBtn");
-  const checkinDate = document.getElementById("checkinDate").value;
-  const checkoutDate = document.getElementById("checkoutDate").value;
-  const guests = document.getElementById("guests").value;
-
-  if(!checkinDate || !checkoutDate || !guests){
-    showStatus("กรุณาเลือกวันที่และจำนวนผู้เข้าพักค่ะ");
-    return;
-  }
-
-  const today = toDateInputValue(new Date());
-
-  if(checkinDate < today){
-    showStatus("กรุณาเลือกวันที่เข้าพักตั้งแต่วันนี้เป็นต้นไปค่ะ");
-    checkBtn.disabled = false;
-    return;
-  }
-
-  if(checkoutDate <= checkinDate){
-    showStatus("กรุณาเลือกวันที่ออกหลังวันที่เข้าพักค่ะ");
-    return;
-  }
-
-  checkBtn.disabled = true;
-  showStatus("กำลังตรวจสอบห้องว่าง...");
-
+  if(sending||finished)return;resetRooms();const id=seq,d=stay();if(!validStay(d)){showStatus('กรุณาเลือกวันที่และจำนวนผู้เข้าพักค่ะ (มากกว่า 8 ท่าน กรุณาติดต่อโรงแรม)');return;}
+  $('checkBtn').disabled=true;showStatus('กำลังตรวจสอบห้องว่าง...');
+  try{const a=await get('availabilityPublicV5',d);if(id!==seq)return;
+    if(a.unit!=='satang'||!Array.isArray(a.nightly)||a.nightly.length!==a.nights||![a.standardLeft,a.superiorLeft].every(Number.isInteger)||a.standardLeft<0||a.standardLeft>5||a.superiorLeft<0||a.superiorLeft>3||a.nightly.some((n,i)=>n.date!==addDays(d.checkinDate,i)||(a.standardLeft&&(!Number.isInteger(n.small)||n.small<=0))||(a.superiorLeft&&(!Number.isInteger(n.big)||n.big<=0))))throw Error('BAD_AVAILABILITY');
+    lastAvailability=a;info('standardInfo',a.standardLeft,a.nightly,'small',a.recommended==='standard');info('superiorInfo',a.superiorLeft,a.nightly,'big',a.recommended==='superior');fillRoomSelect('standardRooms',a.standardLeft);fillRoomSelect('superiorRooms',a.superiorLeft);$('roomSection').classList.remove('hidden');showStatus(a.standardLeft||a.superiorLeft?'เลือกประเภทและจำนวนห้องเพื่อดูราคาค่ะ':'ไม่มีห้องที่พร้อมขายในช่วงนี้ค่ะ');
+  }catch(e){if(id===seq)showStatus('ยังไม่สามารถตรวจสอบห้องว่างได้ กรุณาลองใหม่หรือติดต่อโรงแรมผ่าน LINE ค่ะ');}
+  finally{if(id===seq)$('checkBtn').disabled=false;}
+}
+function selection(){return {...stay(),standardRooms:Number($('standardRooms').value),superiorRooms:Number($('superiorRooms').value),promoCode:appliedPromo};}
+function validSelection(p){if(!validStay(p))return false;const n=p.standardRooms+p.superiorRooms,g=Number(p.guests);return lastAvailability&&n>0&&n<=g&&g<=2*p.standardRooms+3*p.superiorRooms&&p.standardRooms<=lastAvailability.standardLeft&&p.superiorRooms<=lastAvailability.superiorLeft;}
+async function updatePriceSummary(){if(sending||finished)return;const id=++quoteSeq,p=selection();clearSummary();if(!validSelection(p)){if(p.standardRooms+p.superiorRooms>0)showStatus('กรุณาเลือกจำนวนห้องให้เหมาะสมกับผู้เข้าพักค่ะ');return;}
+  $('priceSummary').style.display='block';$('priceSummary').innerText='กำลังคำนวณราคาจากระบบ...';
+  try{const q=await get('quotePublicV5',p);if(id!==quoteSeq)return;const d=q.display;
+    if(!d||d.unit!=='satang'||!Number.isSafeInteger(d.total)||d.total<=0||!Array.isArray(d.nightly)||d.nightly.length!==lastAvailability.nights||d.nightly.some((x,i)=>x.date!==addDays(p.checkinDate,i)||!['small','big','mattress','discount','total'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)||x.total!==x.small+x.big+x.mattress-x.discount)||d.nightly.reduce((n,x)=>n+x.total,0)!==d.total||q.promoCode!==p.promoCode||typeof q.fingerprint!=='string'||!q.fingerprint||q.fingerprint.length>45000)throw Error('BAD_QUOTE');
+    const lines=d.nightly.map(x=>x.date.split('-').reverse().join('/')+' : '+money(x.total)+' บาท'+(x.mattress?' (รวมฟูกเสริม '+money(x.mattress)+')':'')+(x.discount?' (ลด '+money(x.discount)+')':''));
+    $('priceSummary').innerText='ราคาแยกตามคืน\n'+lines.join('\n')+'\nยอดรวม '+money(d.total)+' บาท\nราคาจะล็อก 15 นาทีเมื่อส่งคำขอจองสำเร็จ';
+    $('promoMessage').innerText=p.promoCode?'ใช้โค้ดสำเร็จ ลด '+money(q.discountPerRoomNight)+' บาท/ห้อง/คืน':'';quote={q,p};updateButton();showStatus('คำนวณราคาเรียบร้อยแล้วค่ะ');
+  }catch(e){if(id!==quoteSeq)return;clearSummary();$('promoMessage').innerText=p.promoCode?'ตรวจสอบโค้ดหรือราคาไม่สำเร็จ':'';showStatus('ยังคำนวณราคาไม่ได้ กรุณาเช็กห้องว่างอีกครั้ง: '+e.message);}
+}
+async function applyPromoCode(){appliedPromo=$('promoCode').value.trim().toUpperCase();$('promoMessage').innerText='';await updatePriceSummary();}
+function setupDates(){const d=today();$('checkinDate').min=d;$('checkinDate').value=d;$('checkoutDate').min=addDays(d,1);$('checkoutDate').value=addDays(d,1);$('checkinDate').addEventListener('change',()=>{if($('checkinDate').value){const min=addDays($('checkinDate').value,1);$('checkoutDate').min=min;if($('checkoutDate').value<min)$('checkoutDate').value=min;}resetRooms();});['checkoutDate','guests'].forEach(id=>$(id).addEventListener('change',resetRooms));['standardRooms','superiorRooms'].forEach(id=>$(id).addEventListener('change',()=>{appliedPromo='';$('promoMessage').innerText='';updatePriceSummary();}));$('promoCode').addEventListener('input',()=>{appliedPromo='';$('promoMessage').innerText='';updatePriceSummary();});}
+function updateButton(){$('submitBtn').disabled=!authReady||!quote||sending||finished||!validSelection(selection());}
+function requestId(){const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,b=>b.toString(16).padStart(2,'0')).join('');}
+function freeze(){document.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);}
+async function submit(){
+  if(!authReady||!quote||sending||finished||!validSelection(selection()))return;
+  const guestName=$('guestName').value.trim(),phone=$('phone').value.trim(),arrivalTime=$('arrivalTime').value;
+  if(!guestName||!arrivalTime||!/^[+\d][\d\s()-]{6,24}$/.test(phone)){showStatus('กรุณากรอกชื่อ เบอร์โทรศัพท์ และเวลาเข้าพักให้ครบค่ะ');return;}
+  if(JSON.stringify(quote.p)!==JSON.stringify(selection())){clearSummary();showStatus('กรุณาคำนวณราคาใหม่ค่ะ');return;}
+  if(!confirm('ยืนยันส่งคำขอจอง '+money(quote.q.display.total)+' บาท? ราคาจะล็อก 15 นาที แต่ยังไม่ยืนยันห้องพัก'))return;
+  let token;try{token=liff.getIDToken();}catch(e){}if(!token){showStatus('กรุณาเปิด LINE ใหม่เพื่อยืนยันตัวตนค่ะ');return;}
+  const payload={action:'bookingPublicV5',...quote.p,guestName,phone,arrivalTime,idToken:token,requestId:requestId(),fingerprint:quote.q.fingerprint};
+  sending=true;freeze();showStatus('กำลังส่งคำขอจอง กรุณาอย่ากดซ้ำหรือโอนเงินจนกว่าจะได้รับข้อความแจ้งชำระเงิน');
   try{
-    const url =
-      API_URL +
-      "?action=availability" +
-      "&checkinDate=" + encodeURIComponent(checkinDate) +
-      "&checkoutDate=" + encodeURIComponent(checkoutDate) +
-      "&guests=" + encodeURIComponent(guests);
-
-    const res = await fetch(url);
-    const data = await res.json();
-
-    if(!data.success){
-      showStatus("ยังไม่สามารถดูห้องว่างได้ กรุณาลองใหม่อีกครั้งค่ะ");
-      checkBtn.disabled = false;
-      return;
+    const r=await fetchJson(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload)},60000);
+    if(r.success===true&&['CREATED','ALREADY_CREATED'].includes(r.status)&&/^P\d{4,}$/.test(r.bookingId)&&r.total===quote.q.display.total&&Number.isFinite(r.expiresAt)){
+      showStatus('ส่งคำขอจองสำเร็จค่ะ\nBooking ID: '+r.bookingId+'\nยอด '+money(r.total)+' บาท\nกรุณาตรวจข้อความแจ้งชำระเงินใน LINE OA\nราคาล็อก 15 นาที แต่ยังไม่ยืนยันห้องพัก');
+    }else if(r.error==='PRICE_CHANGED_REQUOTE'){
+      showStatus('ราคาหรือห้องว่างเปลี่ยนแล้วค่ะ กรุณาปิดหน้านี้และเช็กห้องใหม่ ยังไม่ต้องโอนเงิน');
+    }else{
+      showStatus('ยังไม่ยืนยันการจอง กรุณาติดต่อโรงแรมผ่าน LINE ก่อนลองใหม่ และยังไม่ต้องโอนเงินค่ะ');
     }
-
-    lastAvailability = data;
-
-    document.getElementById("standardInfo").innerHTML =
-      `${displayRoomLeft(data.standardLeft, guests)}<br>ราคา ${data.standardPrice} บาท / ห้อง / คืน` +
-      (data.recommended === "standard" ? `<br><span class="badge">แนะนำสำหรับคุณ</span>` : "");
-
-    document.getElementById("superiorInfo").innerHTML =
-      `${displayRoomLeft(data.superiorLeft, guests)}<br>ราคา ${data.superiorPrice} บาท / ห้อง / คืน` +
-      (data.recommended === "superior" ? `<br><span class="badge">แนะนำสำหรับคุณ</span>` : "");
-
-    fillRoomSelect("standardRooms", data.standardLeft, "ห้องมาตรฐาน");
-    fillRoomSelect("superiorRooms", data.superiorLeft, "ห้อง Superior");
-
-    document.getElementById("standardRooms").onchange = function(){
-      appliedPromo = null;
-      document.getElementById("promoMessage").innerText = "";
-      updatePriceSummary();
-    };
-
-    document.getElementById("superiorRooms").onchange = function(){
-      appliedPromo = null;
-      document.getElementById("promoMessage").innerText = "";
-      updatePriceSummary();
-    };
-
-    document.getElementById("roomSection").classList.remove("hidden");
-
-    updatePriceSummary();
-
-    showStatus("พบข้อมูลห้องว่างค่ะ 😊\nเลือกประเภทห้องและจำนวนห้องที่ต้องการได้เลยค่ะ");
-
-  }catch(err){
-    showStatus("ดูห้องว่างไม่สำเร็จ กรุณาลองใหม่อีกครั้งค่ะ");
-  }
-
-  checkBtn.disabled = false;
+  }catch(e){showStatus('ยังไม่ทราบผลการส่งคำขอ กรุณาตรวจข้อความ LINE หรือสอบถามโรงแรมก่อนส่งซ้ำหรือโอนเงินค่ะ');}
+  finally{payload.idToken='';token='';sending=false;finished=true;freeze();}
 }
-function validateRoomCapacity(
-  guests,
-  standardRooms,
-  superiorRooms
-) {
-
-  const capacity =
-    Number(standardRooms) * 2 +
-    Number(superiorRooms) * 3;
-
-  if (capacity < Number(guests)) {
-
-    showStatus(
-      "จำนวนห้องที่เลือกยังรองรับผู้เข้าพักไม่พอค่ะ\n\n" +
-      "ห้องมาตรฐานพักได้สูงสุด 2 ท่าน\n" +
-      "ห้อง Superior พักได้สูงสุด 3 ท่าน โดยท่านที่ 3 มีค่าเสริมฟูก 200 บาทค่ะ"
-    );
-
-    return false;
-  }
-
-  return true;
-}
-
-function needsExtraMattress(
-  guests,
-  standardRooms,
-  superiorRooms
-) {
-  const normalCapacity =
-    Number(standardRooms) * 2 +
-    Number(superiorRooms) * 2;
-
-  const maxCapacity =
-    Number(standardRooms) * 2 +
-    Number(superiorRooms) * 3;
-
-  return (
-    Number(guests) > normalCapacity &&
-    Number(guests) <= maxCapacity
-  );
-}
-
-
-  
-async function submitBooking(){
-  const submitBtn = document.getElementById("submitBtn");
-
-  const checkinDate = document.getElementById("checkinDate").value;
-  const checkoutDate = document.getElementById("checkoutDate").value;
-  const guests = document.getElementById("guests").value;
-  const guestName = document.getElementById("guestName").value.trim();
-  const phone = document.getElementById("phone").value.trim();
-  const arrivalTime = document.getElementById("arrivalTime").value;
-  const standardRooms = document.getElementById("standardRooms").value || "0";
-  const superiorRooms = document.getElementById("superiorRooms").value || "0";
-
-  const today = toDateInputValue(new Date());
-
-  if (checkinDate < today) {
-    showStatus("กรุณาเลือกวันที่เข้าพักตั้งแต่วันนี้เป็นต้นไปค่ะ");
-    return;
-  }
-
-  if (Number(standardRooms) === 0 && Number(superiorRooms) === 0) {
-    showStatus("กรุณาเลือกจำนวนห้องที่ต้องการค่ะ");
-    return;
-  }
-
-  if (!validateRoomCapacity(
-    guests,
-    standardRooms,
-    superiorRooms
-  )) {
-    submitBtn.disabled = false;
-    return;
-  }
-
-  const totalRooms =
-    Number(standardRooms) + Number(superiorRooms);
-
-  if (totalRooms > Number(guests)) {
-    showStatus(
-      "จำนวนห้องที่เลือกมากกว่าจำนวนผู้เข้าพักค่ะ\n" +
-      "กรุณาตรวจสอบอีกครั้งก่อนส่งคำขอจองค่ะ"
-    );
-    return;
-  }
-
-  if (needsExtraMattress(
-    guests,
-    standardRooms,
-    superiorRooms
-  )) {
-    const confirmed = confirm(
-      "จำนวนผู้เข้าพักเกินจำนวนเตียงปกติค่ะ\n\n" +
-      "ห้อง Superior จะมีค่าเสริมฟูก 200 บาท / ห้อง / คืน\n\n" +
-      "ต้องการดำเนินการต่อหรือไม่?"
-    );
-
-    if (!confirmed) {
-      submitBtn.disabled = false;
-      return;
-    }
-  }
-
-  if (!arrivalTime) {
-  showStatus(
-    "กรุณาเลือกเวลาที่คาดว่าจะเข้าพักค่ะ"
-  );
-  return;
-}
-
-  if (!guestName) {
-    showStatus("กรุณากรอกชื่อผู้เข้าพักค่ะ");
-    return;
-  }
-  
-  if (!phone) {
-    showStatus("กรุณากรอกเบอร์โทรศัพท์ค่ะ");
-    return;
-  }
-
-  const nights = Math.ceil(
-    (parseDateInput(checkoutDate) - parseDateInput(checkinDate)) /
-    (1000 * 60 * 60 * 24)
-  );
-
-  const data = {
-    userId: userId,
-    userName: userName,
-    guestName: guestName,
-    checkinDate: checkinDate,
-    checkoutDate: checkoutDate,
-    nights: nights,
-    guests: guests,
-    standardRooms: standardRooms,
-    superiorRooms: superiorRooms,
-    phone: phone,
-    arrivalTime: arrivalTime,
-    promoCode: appliedPromo ? appliedPromo.code : ""
-  };
-
-  submitBtn.disabled = true;
-  showStatus("กำลังส่งคำขอจอง...");
-
-  try {
-    await fetch(API_URL, {
-      method: "POST",
-      mode: "no-cors",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify(data)
-    });
-
-    showStatus(
-      "ส่งคำขอจองเรียบร้อยแล้วค่ะ 😊\n" +
-      "กรุณาโอนเงินภายใน 15 นาที เพื่อยืนยันการจองค่ะ\n" +
-      "หากเกินเวลานี้ ระบบจะแจ้งหมดเวลาให้อัตโนมัติค่ะ"
-    );
-
-  } catch(err) {
-    showStatus("ส่งข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้งค่ะ");
-    submitBtn.disabled = false;
-  }
-}
-
-main();
+async function init(){setupDates();$('submitBtn').addEventListener('click',submit);try{await liff.init({liffId:LIFF_ID});if(!liff.isLoggedIn()){liff.login();return;}authReady=!!liff.getIDToken();$('authStatus').textContent=authReady?'':'กรุณาเปิดผ่าน LINE เพื่อจองห้องค่ะ';}catch(e){$('authStatus').textContent='เชื่อมต่อ LINE ไม่สำเร็จ กรุณาปิดแล้วเปิดใหม่ค่ะ';}updateButton();}
+init();
 </script>
-
 </body>
 </html>
