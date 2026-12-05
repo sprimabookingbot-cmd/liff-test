@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>S’Prima Private Pilot</title>
+<!-- Local read-only preview: no LINE login or customer identity. -->
+
+<style>
+body{margin:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#222}
+.container{max-width:420px;margin:auto;padding:16px}
+.card{
+  background:#fff;
+  border-radius:22px;
+  padding:22px;
+  box-shadow:0 2px 12px rgba(0,0,0,.06);
+}
+h1{margin:0;font-size:36px;line-height:1.15;font-weight:800}
+.subtitle{
+  margin-top:8px;
+  color:#666;
+  line-height:1.5;
+  font-size:16px;
+}
+
+.section-title{
+  margin-top:24px;
+  margin-bottom:8px;
+  font-size:18px;
+  font-weight:800;
+}
+
+input,select{
+  width:100%;
+  max-width:100%;
+  box-sizing:border-box;
+  border:1.5px solid #ddd;
+  border-radius:16px;
+  padding:14px 16px;
+  font-size:18px;
+  background:#fff;
+  margin-bottom:14px;
+  display:block;
+}
+
+input[type="date"]{
+  appearance:none;
+  -webkit-appearance:none;
+  min-height:54px;
+  text-align:left;
+}
+
+button{
+  width:100%;
+  border:none;
+  border-radius:18px;
+  background:#06C755;
+  color:#fff;
+  font-size:22px;
+  padding:18px;
+  font-weight:800;
+  margin-top:12px;
+}
+
+#status{
+  margin-top:18px;
+  padding:16px;
+  border-radius:16px;
+  background:#effcf3;
+  border:1px solid #c9edd5;
+  white-space:pre-line;
+  font-size:18px;
+  line-height:1.5;
+  font-weight:700;
+  display:none;
+}
+
+.room-card{
+  border:1.5px solid #ddd;
+  border-radius:16px;
+  padding:14px;
+  margin-top:14px;
+  background:#fff;
+}
+
+.room-title{
+  font-size:20px;
+  font-weight:800;
+  margin-bottom:6px;
+}
+
+.room-info{
+  font-size:16px;
+  line-height:1.5;
+  color:#555;
+}
+.badge{display:inline-block;margin-top:8px;padding:6px 10px;border-radius:999px;background:#e9fff0;color:#06A84F;font-size:14px;font-weight:800}
+.soldout{opacity:.45}
+.hidden{display:none}
+
+.promo-toggle{
+  margin-top:18px;
+  padding:14px 16px;
+  border-radius:16px;
+  background:#f7fff9;
+  border:1.5px dashed #9be7b7;
+  color:#06A84F;
+  font-size:17px;
+  font-weight:800;
+  cursor:pointer;
+  user-select:none;
+  line-height:1.35;
+}
+.promo-toggle .promo-small{
+  margin-top:3px;
+  color:#555;
+  font-size:14px;
+  font-weight:700;
+}
+.promo-box{
+  margin-top:10px;
+  padding:14px;
+  border-radius:16px;
+  background:#f7fff9;
+  border:1px solid #c9edd5;
+}
+.promo-row{
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.promo-row input{
+  margin-bottom:0;
+  flex:1;
+  font-size:16px;
+  text-transform:uppercase;
+}
+.promo-row button{
+  width:auto;
+  min-width:96px;
+  margin-top:0;
+  padding:14px 12px;
+  font-size:16px;
+  border-radius:14px;
+}
+#promoMessage{
+  margin-top:10px;
+  font-size:15px;
+  line-height:1.45;
+  font-weight:700;
+  color:#067a35;
+  white-space:pre-line;
+}
+.price-summary{
+  margin-top:14px;
+  padding:14px;
+  border-radius:16px;
+  background:#fffaf0;
+  border:1px solid #f1d59a;
+  font-size:16px;
+  line-height:1.55;
+  font-weight:700;
+  display:none;
+}
+
+</style>
+<meta name="referrer" content="no-referrer">
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+
+<body>
+<div class="container">
+  <div class="card">
+    <h1>S’Prima Hostel</h1>
+    <div class="subtitle">ตรวจสอบห้องว่างและราคา</div>
+    <div class="price-summary" style="display:block">Private Pilot — สำหรับผู้ดูแลเท่านั้น เมื่อเปิดระบบและกรอกรหัสทดสอบ การกดยืนยันจะสร้างคำขอจองจริง</div>
+    <div id="authStatus" role="status">กำลังเชื่อมต่อ LINE...</div>
+
+    <div class="section-title">วันที่เข้าพัก</div>
+    <input type="date" id="checkinDate">
+
+    <div class="section-title">วันที่ออก</div>
+    <input type="date" id="checkoutDate">
+
+    <div class="section-title">จำนวนผู้เข้าพัก</div>
+    <select id="guests">
+      <option value="">เลือกจำนวนผู้เข้าพัก</option>
+      <option value="1">1 ท่าน</option>
+      <option value="2">2 ท่าน</option>
+      <option value="3">3 ท่าน</option>
+      
+      
+      
+      
+      
+      
+    </select>
+
+    <button id="checkBtn" onclick="checkAvailability()">ดูห้องว่าง</button>
+
+    <div id="roomSection" class="hidden">
+      <div class="section-title">เลือกห้องพัก</div>
+
+      <div id="standardCard" class="room-card">
+        <div class="room-title">ห้องมาตรฐาน</div>
+        <div id="standardInfo" class="room-info"></div>
+        <select id="standardRooms"></select>
+      </div>
+
+      <div id="superiorCard" class="room-card">
+        <div class="room-title">ห้อง Superior</div>
+        <div id="superiorInfo" class="room-info"></div>
+        <select id="superiorRooms"></select>
+      </div>
+
+      <div id="priceSummary" class="price-summary"></div>
+
+      <div class="section-title">เวลาที่คาดว่าจะเข้าพัก</div>
+
+      <select id="arrivalTime">
+        <option value="">เลือกช่วงเวลา</option>
+        <option value="ก่อน 18:00">ก่อน 18:00 น.</option>
+        <option value="18:00-22:00">18:00 - 22:00 น.</option>
+        <option value="หลัง 22:00">หลัง 22:00 น.</option>
+        <option value="ยังไม่แน่ใจ">ยังไม่แน่ใจ</option>
+      </select>
+      
+      <div class="section-title">ชื่อผู้เข้าพัก</div>
+      <input type="text" id="guestName" placeholder="กรุณากรอกชื่อผู้เข้าพัก">
+
+      <div class="section-title">เบอร์โทรศัพท์</div>
+      <input type="tel" id="phone" placeholder="เช่น 087xxxxxxx">
+
+      <div class="section-title">รหัส Private Pilot</div>
+      <input type="password" id="pilotKey" autocomplete="off" spellcheck="false" placeholder="รหัสทดสอบสำหรับผู้ดูแล">
+      <button id="submitBtn" disabled>ยืนยันคำขอจองจริง (Pilot)</button>
+      <div id="commitResult" role="status" style="white-space:pre-line;overflow-wrap:anywhere"></div>
+    </div>
+
+    <div id="status"></div>
+
+    <div class="note">
+      ระบบจะแสดงห้องพักที่ว่างสำหรับวันที่เลือก
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const API='https://script.google.com/macros/s/AKfycbwRBXDsNOME9GcqJ1gt4gPLx9z4pAxtWa0JgPXO-NnFZK_3F10AfV16S3Q8mJ9o1wjF/exec';
+const LIFF_ID='2010199464-Ylx6zXrL';
+const $=id=>document.getElementById(id);
+let generation=0,quoteGeneration=0,availability=null,quote=null,authReady=false,sending=false,finished=false;
+const money=n=>(n/100).toLocaleString('th-TH',{maximumFractionDigits:2});
+function today(){const x=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));return x.year+'-'+x.month+'-'+x.day;}
+function addDays(s,n){const d=new Date(s+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
+function say(s){$('status').style.display='block';$('status').textContent=s;}
+function stay(){return {checkinDate:$('checkinDate').value,checkoutDate:$('checkoutDate').value,guests:Number($('guests').value)};}
+function selection(){return {...stay(),standardRooms:Number($('standardRooms').value),superiorRooms:Number($('superiorRooms').value),promoCode:''};}
+function nights(p){return (Date.parse(p.checkoutDate)-Date.parse(p.checkinDate))/86400000;}
+function validStay(p){return p.checkinDate>=today()&&Number.isInteger(nights(p))&&nights(p)>=1&&nights(p)<=3&&Number.isInteger(p.guests)&&p.guests>=1&&p.guests<=3;}
+function validSelection(p){return validStay(p)&&availability&&p.standardRooms+p.superiorRooms===1&&p.guests<=2*p.standardRooms+3*p.superiorRooms&&p.standardRooms<=availability.standardLeft&&p.superiorRooms<=availability.superiorLeft;}
+function updateButton(){$('submitBtn').disabled=!authReady||!quote||sending||finished||!validSelection(selection())||!(/^[a-f0-9]{64}$/i.test($('pilotKey').value.trim()));}
+function clearQuote(){quote=null;quoteGeneration++;$('priceSummary').style.display='none';$('priceSummary').textContent='';updateButton();}
+function resetRooms(){generation++;availability=null;clearQuote();$('roomSection').classList.add('hidden');$('checkBtn').disabled=false;}
+async function fetchJson(url,opts={},ms=45000){const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),ms);try{const r=await fetch(url,{credentials:'omit',cache:'no-store',redirect:'follow',referrerPolicy:'no-referrer',...opts,signal:controller.signal});if(!r.ok)throw Error('HTTP_'+r.status);return await r.json();}finally{clearTimeout(timer);}}
+async function get(action,p){const u=new URL(API);u.search=new URLSearchParams({action,...p,_:Date.now()});const j=await fetchJson(u.toString());if(j.success!==true||j.version!=='5-preview'||j.canBook!==false)throw Error('API');return j;}
+function fill(id,left){const e=$(id);e.replaceChildren();for(let i=0;i<=Math.min(left,1);i++){const o=document.createElement('option');o.value=String(i);o.textContent=i?'1 ห้อง':left?'ไม่เลือก':'ไม่พร้อมขาย';e.appendChild(o);}e.disabled=left===0;}
+function info(id,left,lines,key){const a=lines.map(x=>x[key]);$(id).textContent=left?'มีห้องว่าง — ราคา '+money(Math.min(...a))+(Math.min(...a)===Math.max(...a)?'':'–'+money(Math.max(...a)))+' บาท / ห้อง / คืน':'ไม่พร้อมขาย';}
+async function checkAvailability(){if(sending||finished)return;resetRooms();const id=generation,p=stay();if(!validStay(p)){say('Pilot: เลือก 1–3 คืน และผู้เข้าพัก 1–3 ท่าน');return;}$('checkBtn').disabled=true;say('กำลังตรวจสอบห้องว่าง...');try{const a=await get('availabilityV5',p);if(id!==generation)return;if(a.unit!=='satang'||a.nights!==nights(p)||!Array.isArray(a.nightly)||a.nightly.length!==a.nights||![a.standardLeft,a.superiorLeft].every(Number.isInteger)||a.standardLeft<0||a.standardLeft>5||a.superiorLeft<0||a.superiorLeft>3||a.nightly.some((x,i)=>x.date!==addDays(p.checkinDate,i)||(a.standardLeft&&(!Number.isSafeInteger(x.small)||x.small<=0))||(a.superiorLeft&&(!Number.isSafeInteger(x.big)||x.big<=0))))throw Error('INVALID_AVAILABILITY');availability=a;fill('standardRooms',a.standardLeft);fill('superiorRooms',a.superiorLeft);info('standardInfo',a.standardLeft,a.nightly,'small');info('superiorInfo',a.superiorLeft,a.nightly,'big');$('roomSection').classList.remove('hidden');say('เลือกหนึ่งห้องเพื่อคำนวณราคา');}catch(_){if(id===generation)say('ตรวจสอบห้องว่างไม่สำเร็จ กรุณาลองใหม่');}finally{if(id===generation)$('checkBtn').disabled=false;}}
+function verifyQuote(q,p){const d=q.display;return d&&d.unit==='satang'&&d.currency==='THB'&&Number.isSafeInteger(d.total)&&d.total>0&&Array.isArray(d.nightly)&&d.nightly.length===nights(p)&&d.nightly.every((x,i)=>x.date===addDays(p.checkinDate,i)&&['small','big','mattress','discount','total'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)&&x.discount===0&&x.total===x.small+x.big+x.mattress)&&d.nightly.reduce((n,x)=>n+x.total,0)===d.total&&q.promoCode===''&&typeof q.fingerprint==='string'&&q.fingerprint.length>0&&q.fingerprint.length<=45000;}
+async function updatePriceSummary(){if(sending||finished)return;clearQuote();const id=quoteGeneration,p=selection();if(!validSelection(p))return;$('priceSummary').style.display='block';$('priceSummary').textContent='กำลังคำนวณราคา...';try{const q=await get('quoteV5',p);if(id!==quoteGeneration)return;if(!verifyQuote(q,p))throw Error('QUOTE');quote={q,p};$('priceSummary').textContent='ราคาแยกตามคืน\n'+q.display.nightly.map(x=>x.date+' : '+money(x.total)+' บาท'+(x.mattress?' (รวมฟูกเสริม '+money(x.mattress)+')':'')).join('\n')+'\nยอดรวม '+money(q.display.total)+' บาท\nยังไม่ได้ล็อกราคา';say('คำนวณราคาสำเร็จ (Private Pilot)');}catch(_){if(id===quoteGeneration){clearQuote();say('ยังคำนวณราคาไม่ได้ กรุณาเช็กห้องใหม่');}}finally{updateButton();}}
+function requestId(){const bytes=new Uint8Array(16);crypto.getRandomValues(bytes);return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');}
+function freeze(){document.querySelectorAll('input,select,button').forEach(e=>e.disabled=true);}
+async function submit(){if(!authReady||!quote||sending||finished||!validSelection(selection()))return;const pilotKey=$('pilotKey').value.trim(),guestName=$('guestName').value.trim(),phone=$('phone').value.trim(),arrivalTime=$('arrivalTime').value;if(!/^[a-f0-9]{64}$/i.test(pilotKey)||!guestName||!arrivalTime||!/^[+\d][\d\s()-]{6,24}$/.test(phone)){say('กรุณาตรวจชื่อ เบอร์โทร เวลาเข้าพัก และรหัส Pilot');return;}if(JSON.stringify(quote.p)!==JSON.stringify(selection())){clearQuote();say('กรุณาคำนวณราคาใหม่');return;}if(!confirm('ยืนยันสร้างคำขอจองจริง '+money(quote.q.display.total)+' บาท? ระบบจะส่งข้อความให้โอนเงินเมื่อบันทึกสำเร็จ'))return;const idToken=liff.getIDToken();if(!idToken){say('ไม่พบ ID Token กรุณาเปิด LIFF ใหม่');return;}const payload={action:'bookingV5',...quote.p,guestName,phone,arrivalTime,pilotKey,idToken,requestId:requestId(),fingerprint:quote.q.fingerprint};sending=true;freeze();$('pilotKey').value='';say('กำลังส่งคำขอจองจริง... ห้ามกดซ้ำหรือโอนเงินจนกว่าจะตรวจผล');try{const r=await fetchJson(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(payload)},60000);if(r.success===true&&['CREATED','ALREADY_CREATED'].includes(r.status)&&typeof r.bookingId==='string'&&r.total===quote.q.display.total&&Number.isFinite(r.expiresAt)){say('สร้างคำขอจองสำเร็จ');$('commitResult').textContent='Booking ID: '+r.bookingId+'\nยอด '+money(r.total)+' บาท\nหมดเวลา '+new Date(r.expiresAt).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})+'\nตรวจข้อความ LINE ก่อนชำระเงินตามแผนทดลอง';}else{say('ยังไม่ยืนยันการจอง — ห้ามโอนเงิน');const code=typeof r.error==='string'&&/^[A-Z0-9_]{1,80}$/.test(r.error)?r.error:'RESPONSE_REVIEW';$('commitResult').textContent=code+'\nให้ผู้ดูแลตรวจ Booking Requests ก่อนลองใหม่';}}catch(_){say('ยังไม่ทราบผลการบันทึก — ห้ามโอนเงินหรือส่งซ้ำ');$('commitResult').textContent='ตรวจ Booking Requests และข้อความ LINE ก่อนเริ่มใหม่';}finally{finished=true;sending=false;payload.idToken='';payload.pilotKey='';freeze();}}
+async function init(){const d=today();$('checkinDate').min=d;$('checkinDate').value=d;$('checkoutDate').min=addDays(d,1);$('checkoutDate').value=addDays(d,1);$('checkinDate').addEventListener('change',()=>{if($('checkinDate').value){const min=addDays($('checkinDate').value,1);$('checkoutDate').min=min;if($('checkoutDate').value<min)$('checkoutDate').value=min;}resetRooms();});['checkoutDate','guests'].forEach(id=>$(id).addEventListener('change',resetRooms));['standardRooms','superiorRooms'].forEach(id=>$(id).addEventListener('change',()=>{if($(id).value==='1')$(id==='standardRooms'?'superiorRooms':'standardRooms').value='0';updatePriceSummary();}));$('pilotKey').addEventListener('input',updateButton);$('submitBtn').addEventListener('click',submit);try{await liff.init({liffId:LIFF_ID});authReady=liff.isLoggedIn()&&!!liff.getIDToken();$('authStatus').textContent=authReady?'LINE พร้อมใช้งาน':'กรุณาเปิดหน้าทดสอบผ่าน LINE';}catch(_){$('authStatus').textContent='เชื่อมต่อ LINE ไม่สำเร็จ';}updateButton();}
+init();
+</script>
+</body>
+</html>
